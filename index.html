@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gộp Ảnh Nhóm 3 - Tải Toàn Bộ</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+      /* Giữ nguyên CSS từ bản trước */
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+      }
+      .container {
+        max-width: 900px;
+        margin: 0 auto;
+        background: white;
+        border-radius: 20px;
+        padding: 40px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      }
+      h1 {
+        text-align: center;
+        color: #333;
+        margin-bottom: 10px;
+      }
+      .upload-area {
+        border: 3px dashed #667eea;
+        border-radius: 15px;
+        padding: 30px;
+        text-align: center;
+        background: #f8f9ff;
+        cursor: pointer;
+        margin-bottom: 20px;
+      }
+      input[type="file"] {
+        display: none;
+      }
+      .btn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 12px 25px;
+        border-radius: 50px;
+        font-size: 14px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+        margin: 5px;
+      }
+      .btn-zip {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        font-weight: bold;
+      }
+      .preview-container {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+        gap: 10px;
+        margin: 20px 0;
+      }
+      .preview-item {
+        position: relative;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1px solid #ddd;
+      }
+      .preview-item img {
+        width: 100%;
+        height: 80px;
+        object-fit: cover;
+      }
+      .remove-btn {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        background: red;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 18px;
+        height: 18px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .result-item {
+        border-bottom: 1px solid #eee;
+        padding: 15px 0;
+        text-align: center;
+      }
+      .result-item img {
+        max-width: 150px;
+        display: block;
+        margin: 5px auto;
+      }
+      .settings {
+        background: #f8f9ff;
+        padding: 15px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+        display: flex;
+        gap: 20px;
+        justify-content: center;
+      }
+      .info {
+        background: #e0e7ff;
+        padding: 10px;
+        border-radius: 8px;
+        margin: 10px 0;
+        color: #4f46e5;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🖼️ Gộp & Tải Hàng Loạt</h1>
+
+      <div class="upload-area" id="uploadArea">
+        <p>📤 Nhấn để chọn hoặc kéo thả ảnh vào đây</p>
+        <input type="file" id="fileInput" accept="image/*" multiple />
+      </div>
+
+      <div class="settings">
+        <div>
+          <label>Gộp mỗi: </label
+          ><input type="number" id="groupSize" value="3" style="width: 50px" />
+          ảnh
+        </div>
+        <div>
+          <label>Khoảng cách: </label
+          ><input type="number" id="spacing" value="0" style="width: 50px" /> px
+        </div>
+      </div>
+
+      <div class="preview-container" id="previewContainer"></div>
+
+      <div id="controls" style="display: none; text-align: center">
+        <button class="btn" onclick="processImages()">🔗 Bắt đầu gộp</button>
+        <button class="btn" style="background: #666" onclick="clearAll()">
+          🗑️ Xóa hết
+        </button>
+      </div>
+
+      <div
+        id="zipControl"
+        style="
+          display: none;
+          text-align: center;
+          margin-top: 20px;
+          padding: 20px;
+          border-top: 2px solid #eee;
+        "
+      >
+        <button class="btn btn-zip" onclick="downloadAllAsZip()">
+          🎁 TẢI XUỐNG TẤT CẢ (.ZIP)
+        </button>
+      </div>
+
+      <div id="resultList"></div>
+    </div>
+
+    <script>
+      let images = [];
+      let mergedDataUrls = []; // Lưu trữ các ảnh đã gộp để nén zip
+
+      const fileInput = document.getElementById("fileInput");
+      const previewContainer = document.getElementById("previewContainer");
+      const resultList = document.getElementById("resultList");
+      const zipControl = document.getElementById("zipControl");
+
+      document.getElementById("uploadArea").onclick = () => fileInput.click();
+      fileInput.onchange = (e) => handleFiles(e.target.files);
+
+      function handleFiles(files) {
+        for (let file of files) {
+          if (file.type.startsWith("image/")) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+              const img = new Image();
+              img.onload = () => {
+                images.push(img);
+                refreshPreviews();
+              };
+              img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+          }
+        }
+      }
+
+      function refreshPreviews() {
+        previewContainer.innerHTML = "";
+        images.forEach((img, i) => {
+          const div = document.createElement("div");
+          div.className = "preview-item";
+          div.innerHTML = `<img src="${img.src}"><button class="remove-btn" onclick="removeImage(${i})">×</button>`;
+          previewContainer.appendChild(div);
+        });
+        document.getElementById("controls").style.display =
+          images.length > 0 ? "block" : "none";
+      }
+
+      function removeImage(index) {
+        images.splice(index, 1);
+        refreshPreviews();
+      }
+
+      function clearAll() {
+        images = [];
+        mergedDataUrls = [];
+        refreshPreviews();
+        resultList.innerHTML = "";
+        zipControl.style.display = "none";
+      }
+
+      async function processImages() {
+        if (images.length === 0) return;
+        resultList.innerHTML = "<p class='info'>🔄 Đang xử lý...</p>";
+        mergedDataUrls = [];
+
+        const groupSize =
+          parseInt(document.getElementById("groupSize").value) || 3;
+        const spacing = parseInt(document.getElementById("spacing").value) || 0;
+
+        for (let i = 0; i < images.length; i += groupSize) {
+          const group = images.slice(i, i + groupSize);
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+
+          let maxWidth = 0;
+          let totalHeight = spacing * (group.length - 1);
+          group.forEach((img) => {
+            if (img.width > maxWidth) maxWidth = img.width;
+            totalHeight += img.height;
+          });
+
+          canvas.width = maxWidth;
+          canvas.height = totalHeight;
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          let currentY = 0;
+          group.forEach((img) => {
+            ctx.drawImage(img, (maxWidth - img.width) / 2, currentY);
+            currentY += img.height + spacing;
+          });
+
+          const dataUrl = canvas.toDataURL("image/png");
+          mergedDataUrls.push(dataUrl);
+        }
+
+        renderResults();
+        zipControl.style.display = "block";
+      }
+
+      function renderResults() {
+        resultList.innerHTML = `<div class='info'>✅ Đã gộp thành ${mergedDataUrls.length} ảnh. Bạn có thể tải lẻ hoặc tải cả bộ bên dưới!</div>`;
+        mergedDataUrls.forEach((src, index) => {
+          const item = document.createElement("div");
+          item.className = "result-item";
+          item.innerHTML = `
+            <strong>Phần ${index + 1}</strong>
+            <img src="${src}">
+            <a href="${src}" download="phan-${
+            index + 1
+          }.png" class="btn">Tải lẻ</a>
+          `;
+          resultList.appendChild(item);
+        });
+      }
+
+      // HÀM QUAN TRỌNG NHẤT: TẢI TẤT CẢ
+      async function downloadAllAsZip() {
+        const zip = new JSZip();
+        const imgFolder = zip.folder("anh-da-gop");
+
+        mergedDataUrls.forEach((dataUrl, index) => {
+          // Tách bỏ phần header của base64 để lấy dữ liệu ảnh thuần túy
+          const imageData = dataUrl.split(",")[1];
+          imgFolder.file(`anh-gop-phan-${index + 1}.png`, imageData, {
+            base64: true,
+          });
+        });
+
+        const content = await zip.generateAsync({ type: "blob" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(content);
+        link.download = "tat-ca-anh-gop.zip";
+        link.click();
+      }
+    </script>
+  </body>
+</html>
